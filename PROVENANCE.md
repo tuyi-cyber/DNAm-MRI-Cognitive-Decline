@@ -1,0 +1,5 @@
+# Code provenance
+
+The starting material was the study analysis candidate. This distribution preserves study-specific scripts and separates independent numerical checks from original fits. Module 01 is an adaptation scoped to the reported analyses and their supporting checks. Module 02 contains an independent likelihood implementation. Module 12 now shares explicit model functions. run.py, guard.R, formula.R, retained.R, diagnostics.py, compare.R and the synthetic tests support verification. No external data or software are bundled.
+
+The submitted_table1 helper, historical endpoints, old covariates, alternate prediction branches and legacy sample summaries are for traceability only. They do not define the current cohort. The primary verification path uses fixed5. Original calibration training, full reference membership, imaging and methylation preprocessing and journal layout remain outside the package. Recovered regression coefficients are diagnostic approximations. Software, data, reference panels and fonts remain subject to their respective terms.

@@ -1,0 +1,55 @@
+stopifnot(nzchar(Sys.getenv("BASE")),file.exists(Sys.getenv("Z")))
+source("load.R")
+a=subset(ADSL,DTHFL=="Yes")
+s=subset(STUDYSUM,SDPRIMARY=="Death")
+ad=subset(ADVERSE,SAEDEATH=="Yes"|!is.na(AEHDTHDT))
+re=subset(RECADV,AEHDEATH=="Yes"|!is.na(AEHDTHDT))
+yr=function(x) as.integer(substr(as.character(x),1,4))
+ix=function(x)match(a$RID,x$RID)
+a$year=yr(a$DTHDT)
+a$np=NEUROPATH$NPDODYR[ix(NEUROPATH)]
+a$end=as.character(s$SDDATE[ix(s)])
+a$dti=b$first_post_dnam_dti_date[ix(b)]
+raw=read.csv(file.path(root,"archived_inputs/main_long.csv"))
+raw$source_row=seq_len(nrow(raw))
+long=subset(raw,outcome%in%c('cdr_cdrsb','cog_ADNI_MEM','cog_ADNI_EF'))
+k=match(long$RID,a$RID)
+long$year=a$year[k]
+long$end=a$end[k]
+long$delta=yr(long$cog_date)-long$year
+u=subset(long,!is.na(year))
+stopifnot(nrow(ADSL)==232,!anyDuplicated(ADSL$RID),setequal(ADSL$RID,b$RID),all(is.na(ADSL$DTHFL)|ADSL$DTHFL=="Yes"))
+stopifnot(setequal(a$RID,union(s$RID,union(ad$RID,re$RID))),all(NEUROPATH$RID%in%a$RID),nrow(a)==43,nrow(ad)==39,nrow(re)==4,!anyDuplicated(c(ad$RID,re$RID)),all(ad$AEOUTCOME=="Fatal"),all(grepl("Death",re$AEHREASN)))
+stopifnot(all(as.character(a$DTHDT)==as.character(c(ad$AEHDTHDT,re$AEHDTHDT)[match(a$RID,c(ad$RID,re$RID))])),all(substr(a$DTHDT,6,10)=="01-01"),all(a$year>=yr(a$dti)),all(a$year==yr(a$end)|is.na(a$end)))
+stopifnot(all(long$RID%in%b$RID),all(long$cog_date>=b$first_post_dnam_dti_date[match(long$RID,b$RID)]),all(is.finite(long$value)),sum(a$np!=a$year,na.rm=T)==1)
+same=subset(u,delta==0)
+onset=as.character(ad$AEHONSDT[match(same$RID,ad$RID)])
+stopifnot(length(unique(same$RID))==5,nrow(unique(same[,c("RID","cog_date")]))==5,all(nchar(onset)==10),all(as.Date(same$cog_date)<as.Date(onset)),all(same$cog_date<same$end),all(u$delta<=0),all(is.na(u$end)|u$cog_date<u$end))
+stopifnot(sum(a$year==yr(a$dti))==1,a$RID[a$year==yr(a$dti)]%in%same$RID)
+m=read.csv(file.path(root,'model_membership.csv'))
+summary_rows=function(x,label){
+ d=subset(x,!is.na(year))
+ data.frame(model=label,N=length(unique(x$RID)),observations=nrow(x),deaths_in_model=length(unique(d$RID)),records_retained=nrow(d),earlier_year=sum(d$delta<0),same_year=sum(d$delta==0),later_year=sum(d$delta>0))
+}
+res=NULL;allfits=NULL
+for(y in c("cdr_cdrsb","cog_ADNI_MEM","cog_ADNI_EF")){
+ x=subset(long,outcome==y)
+ z=read.csv(file.path(root,paste0('long_',y,'.csv')))
+ i=match(x$source_row,z$source_row)
+ stopifnot(!anyDuplicated(z$source_row),nrow(z)==nrow(x),all(z$RID[i]==x$RID),all(z$cog_date[i]==x$cog_date),all(abs(z$value[i]-x$value)<1e-8),setequal(x$RID[!is.na(x$year)],u$RID))
+ res=rbind(res,summary_rows(x,y))
+ for(keyname in unique(m$key[startsWith(m$key,paste0(y,' '))])){
+  v=m[m$key==keyname,];j=match(v$source_row,x$source_row)
+  stopifnot(!anyDuplicated(v$source_row),all(x$RID[j]==v$RID),all(x$cog_date[j]==v$cog_date))
+  exposure=strsplit(keyname,' ')[[1]][2]
+  cc=complete.cases(z[,c('RID','time_from_first_dti_years','value','first_dti_age','female','educ','apoe4_carrier','baseline_diagnosis_dxsum','first_dti_time_from_dnam_years',paste0('baseline_',y),exposure)])
+  stopifnot(setequal(z$source_row[cc],v$source_row))
+  allfits=rbind(allfits,summary_rows(x[j,],keyname))
+ }
+}
+stopifnot(nrow(allfits)==33,all(res$deaths_in_model==36),sum(!a$RID%in%long$RID)==7)
+print(res);print(unique(allfits[,-1]))
+print(table(ADSL$DTHFL,useNA='always'))
+print(c(year_after_DTI=sum(a$year>yr(a$dti)),same_year_as_DTI=sum(a$year==yr(a$dti)),missing_year=sum(is.na(a$year)),secondary_year_conflict=sum(a$np!=a$year,na.rm=T)))
+write.csv(res,'outcomes.csv',row.names=FALSE)
+write.csv(allfits,'membership_counts.csv',row.names=FALSE)

@@ -1,0 +1,12 @@
+source("clinical.R")
+y="cog_ADNI_EF"
+d=read.csv(file.path(root,"long_cog_ADNI_EF.csv"))
+m=mem[mem$key==paste(y,"first_bag"),]
+stopifnot(nrow(d)==670,length(unique(d$RID))==204,all(m$RID==d$RID),all(m$source_row==d$source_row))
+d$first_bag_z=as.numeric(scale(d$first_bag))
+d$first_dti_age=(d$first_dti_age-75)/10
+d$age2=d$first_dti_age^2
+d$baseline_diagnosis_dxsum=relevel(factor(d$baseline_diagnosis_dxsum),"CN")
+fit=fit_for(d,y,"first_bag",FALSE,c(paste0(time,":first_dti_age"),"age2",paste0(time,":age2"),paste0(time,":female")))
+write.csv(data.frame(outcome=y,marker="first_bag",scenario="full_RI",SD=sd(d$first_bag),fit$result),file.path(outdir,"EF_RI.csv"),row.names=FALSE)
+write.csv(fit$trace,file.path(outdir,"EF_RI_trace.csv"),row.names=FALSE)

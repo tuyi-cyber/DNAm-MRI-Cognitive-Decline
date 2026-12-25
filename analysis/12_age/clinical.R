@@ -1,0 +1,18 @@
+outdir <- "results"
+dir.create(outdir,showWarnings=FALSE)
+if(!nzchar(Sys.getenv("BASE")) || !nzchar(Sys.getenv("PRIMARY"))) stop("Set BASE and PRIMARY")
+root=Sys.getenv('BASE')
+phase=normalizePath(file.path(root,'../..'))
+source(file.path(phase,'scripts/profile_lmm.R'))
+source(file.path(phase,"scripts/formula.R"))
+frames=readRDS(file.path(root,'model_frames.rds'))
+mem=read.csv(file.path(root,'model_membership.csv'))
+sc=read.csv(file.path(phase,'results/standardization.csv'))
+ids=read.csv('clinical_index.csv',check.names=FALSE)
+ids=ids[ids$cohort=='clinical',]
+stopifnot(!anyNA(ids$RID),!anyDuplicated(ids$RID))
+b=read.csv(file.path(root,'baseline232.csv'))
+idx=match(b$RID,ids$RID)
+stopifnot(nrow(b)==232,!anyNA(idx),all(b$first_bag_image_id==ids$ImageID[idx]),all(b$first_post_dnam_dti_date==ids$acq_date[idx]),all(b$first_dti_age==ids$mri_age[idx]),all(b$female==(ids$sex[idx]=='F')))
+orig=read.csv(file.path(Sys.getenv('PRIMARY'),'MRI_marker_LMM_results.csv'))
+ys=c('cdr_cdrsb','cog_ADNI_MEM','cog_ADNI_EF')
