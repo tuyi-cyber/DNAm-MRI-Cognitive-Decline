@@ -31,3 +31,37 @@ Use [RUN.md](RUN.md) for setup, synthetic checks and private execution. [The ana
 ## Verification limits
 
 The default workflow independently estimates Gaussian mixed models. Its automatic random-effects choices can differ from the historical lme4 fits. The separate conditional checks use the recorded random structures. Compare both sets of diagnostics before interpretation. See [REPRODUCIBILITY.md](REPRODUCIBILITY.md) for tested branches and unresolved issues. This is a review candidate.
+
+
+## Smoking history sensitivity analysis
+
+For each of eight blood DNA methylation clocks, we examined whether adjustment for smoking history affected the association between the standardized clock and longitudinal change in CDR-SB or ADNI-MEM. We added binary smoking history and its interaction with follow-up time to the corresponding Table 2 model. Each pair of models used the same participants, visits, covariates, clock standardization and random effects. The coefficient of interest was the interaction between time and the standardized clock.
+
+We applied the Benjamini–Hochberg procedure to the eight clock interaction tests separately for each outcome and each adjustment status. This yielded four families of eight tests.
+
+## Timing of cognitive assessments
+
+For CDR-SB, ADNI-MEM and ADNI-EF, we calculated the number of calendar days from baseline MRI to each participant’s first valid assessment on or after the scan. An assessment on the scan date contributed zero days. For each outcome, we summarized the intervals both for all eligible participants and for the subset with complete data on all eight clocks and three MRI markers. The latter subset serves only as a descriptive comparison.
+
+## Running the additional analyses
+
+The [smoking_sensitivity module](smoking_sensitivity/README.md) runs separately after module 02. It uses R 4.3.3 with standard R packages, an independent Gaussian profile maximum likelihood implementation, numerical Satterthwaite degrees of freedom and Wald 95% confidence intervals.
+
+Follow [DATA_ACCESS.md](DATA_ACCESS.md) for authorized ADNI access and version-matched inputs. Copy [the header-only template](smoking_sensitivity/smoking_template.csv) to a private location as `smoking.csv` and enter one row per study participant. Use `RID` and `smoking_history` (0 for no history, 1 for a history of smoking). Keep the completed file and all outputs outside the repository.
+
+From the repository root, with `WORK` set to the private workspace described in [RUN.md](RUN.md) and the frozen module 02 files in place, run the following commands in a shell.
+
+```sh
+frames="${WORK:?Set WORK to the private workspace}/analysis/02_frames/results/restricted"
+out="$WORK/smoking_results"
+mkdir "$out" &&
+Rscript --vanilla smoking_sensitivity/smoking.R "$frames" "$out" "$WORK/smoking.csv" &&
+Rscript --vanilla smoking_sensitivity/confirm_slopes.R "$frames" "$out" "$WORK/smoking.csv" &&
+Rscript --vanilla smoking_sensitivity/timing.R "$frames" "$out"
+```
+
+`models.csv` reports the outcome, clock, adjustment status, interaction estimate, standard error, confidence limits, P value, BH q value and fit diagnostics. Separate files record optimization attempts and random-slope checks. `timing_recomputed.csv` reports sample sizes, same-day counts, interval distributions and agreement with the model time scale.
+
+## Version history
+
+- **v1.1.0** adds the smoking history sensitivity analysis, numerical optimization checks, assessment timing summaries and a blank smoking history template. The original analysis workflow remains available.
